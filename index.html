@@ -53,7 +53,7 @@ async function findDb(){const saved=localStorage.getItem('bvdb');const list=[...
 let trash=[];
 const toN=x=>(x===''||x===null||x===undefined)?null:+x;
 const wire=m=>({hs:m.hs??'',as:m.as??'',ph:m.ph??'',pa:m.pa??''});
-function eachPlay(t,fn){[['u',t.playoff],['l',t.lower]].forEach(([k,b])=>{if(!b)return;b.r.forEach((r,ri)=>r.forEach((m,i)=>fn(m,`${k}_${ri}_${i}`)));if(b.th)fn(b.th,`${k}_th`);});if(t.pm)t.pm.forEach((p,i)=>fn(p.m,`p_${i}`));if(t.ll)t.ll.ms.forEach((m,i)=>fn(m,`x_${i}`));}
+function eachPlay(t,fn){[['u',t.playoff],['l',t.lower]].forEach(([k,b])=>{if(!b)return;b.r.forEach((r,ri)=>r.forEach((m,i)=>fn(m,`${k}_${ri}_${i}`)));if(b.th)fn(b.th,`${k}_th`);});if(t.pm)t.pm.forEach((p,i)=>fn(p.m,`p_${i}`));if(t.ll)t.ll.ms.forEach((m,i)=>fn(m,`x_${i}`));if(t.lls)t.lls.forEach((L,g)=>L.ms.forEach((m,i)=>fn(m,`y_${g}_${i}`)));}
 function derive(b){const R=b.r;for(let r=1;r<R.length;r++)R[r].forEach((m,i)=>{m.h=winner(R[r-1][2*i]);m.a=winner(R[r-1][2*i+1]);});
  if(b.th){const S=R[R.length-2];b.th.h=loser(S[0]);b.th.a=loser(S[1]);}}
 function applyScores(t,sc){if(!sc)return;const set=(m,v)=>{m.hs=toN(v.hs);m.as=toN(v.as);m.ph=toN(v.ph);m.pa=toN(v.pa)};
@@ -69,9 +69,9 @@ function setDot(){const d=$('#dot'),n=pend();d.className='dot '+(n>0?'':syncStat
 function subscribe(){if(es)es.close();es=new EventSource(DB+'/.json');
  const h=()=>{if(isEditing()){dirty=true;}else pull();};es.addEventListener('put',h);es.addEventListener('patch',h);es.onerror=()=>{syncState='off';setDot();};es.onopen=()=>{if(syncState!=='rules'){syncState=pend()?'off':'ok';setDot();flush();}};}
 async function put(t){return fetch(`${DB}/tournaments/${t.id}.json`,{method:'PUT',body:JSON.stringify({id:t.id,ts:Date.now(),d:JSON.stringify(t)})});}
-async function seed(){if(!DB||syncState==='rules')return;try{const r=await fetch(DB+'/seeded/ugs2012v6.json');if(!r.ok)return;if((await r.json())!==null)return;
- for(const id of ['ugs2012-910','ugs2012-1112','ugs2012-13p','ugs2012v3-910','ugs2012v3-1112','ugs2012v3-13p','ugs2012v4-910','ugs2012v4-1112','ugs2012v4-13p','ugs2012v5-910','ugs2012v5-1112','ugs2012v5-13p']){const o=all.find(x=>x.id===id);if(o)await toTrash(o,'Старый формат: ',true);}
- for(const t of seedList())await put(t);await fetch(DB+'/seeded/ugs2012v6.json',{method:'PUT',body:'true'});await pull();}catch(e){}}
+async function seed(){if(!DB||syncState==='rules')return;try{const r=await fetch(DB+'/seeded/ugs2012v7.json');if(!r.ok)return;if((await r.json())!==null)return;
+ for(const id of ['ugs2012-910','ugs2012-1112','ugs2012-13p','ugs2012v3-910','ugs2012v3-1112','ugs2012v3-13p','ugs2012v4-910','ugs2012v4-1112','ugs2012v4-13p','ugs2012v5-910','ugs2012v5-1112','ugs2012v5-13p','ugs2012v6-910','ugs2012v6-1112','ugs2012v6-13p']){const o=all.find(x=>x.id===id);if(o)await toTrash(o,'Старый формат: ',true);}
+ for(const t of seedList())await put(t);await fetch(DB+'/seeded/ugs2012v7.json',{method:'PUT',body:'true'});await pull();}catch(e){}}
 let booted=false;
 async function boot(){if(!DB)DB=await findDb();if(!DB){syncState='off';return render();}
  await pull();if(booted)return;booted=true;await seed();if(syncState!=='rules')subscribe();setInterval(()=>{if(!isEditing())pull()},20000);
@@ -131,7 +131,11 @@ function bracket(names){const n=names.length;if(n<2)return null;let p=1;while(p<
  const R=[[]];for(let i=0;i<p/2;i++)R[0].push({...E(),h:s[i],a:s[p-1-i]});
  for(let k=p/4;k>=1;k/=2)R.push(Array.from({length:k},E));
  const b={r:R,th:R.length>=2&&R[R.length-2].length==2?E():null,n};propagate(b);return b;}
-function makePlayoff(t){t.ll=null;
+function makePlayoff(t){t.ll=null;t.lls=null;
+ if(t.lowMode==='tri'){const g=t.groups[0],gs=standings(g.teams,t.matches.filter(m=>m.g===g.id),t.noH).map(r=>r.n);
+  if(gs.length!==9)return alert('Нужно 9 участников в регулярке');
+  t.playoff=null;t.lower=null;t.pm=null;t.solo=null;t.upN=0;
+  t.lls=[0,3,6].map(o=>({off:o,teams:gs.slice(o,o+3),ms:[[0,1],[0,2],[1,2]].map(([i,j])=>({...E(),h:gs[o+i],a:gs[o+j]}))}));return;}
  if(t.lowMode==='coach'){const g=t.groups[0],st=standings(g.teams,t.matches.filter(m=>m.g===g.id));t.playoff=bracket([st[0].n,'Тренер']);t.lower=null;t.pm=null;t.solo=null;t.upN=1;return;}
  if(t.lowMode==='p56l79'){const gs=t.groups.map(g=>standings(g.teams,t.matches.filter(m=>m.g===g.id)).map(r=>r.n)).flat(),up=gs.slice(0,4),rest=gs.slice(4);
   if(up.length<4||rest.length<5)return alert('Нужно 9 участников в регулярке');
@@ -160,6 +164,7 @@ function places(b,off){const res=[],R=b.r,L=R.length,fin=R[L-1][0];
   R[ri].forEach(x=>{const l=loser(x);if(l)res.push({s:off+m+1,e:Math.min(off+2*m,off+b.n),n:l});});}
  return res;}
 function finalPlaces(t){
+ if(t.lowMode==='tri'){const r=[];(t.lls||[]).forEach(L=>{if(L.ms.every(x=>isN(x.hs)&&isN(x.as)))standings(L.teams,L.ms,1).forEach((x,i)=>r.push({s:L.off+1+i,e:L.off+1+i,n:x.n}));});return r.sort((a,b)=>a.s-b.s);}
  if(t.lowMode==='coach'){const g=t.groups[0],ms=t.matches.filter(m=>m.g===g.id);if(!ms.length||ms.some(m=>!isN(m.hs)||!isN(m.as)))return[];return standings(g.teams,ms).map((r,i)=>({s:i+1,e:i+1,n:r.n}));}
  if(!t.playoff)return[];let r=places(t.playoff,0);
  if(t.ll){const L=t.ll,o=L.off??t.upN;if(L.ms.every(x=>isN(x.hs)&&isN(x.as)))standings(L.teams,L.ms,1).forEach((x,i)=>r.push({s:o+1+i,e:o+1+i,n:x.n}));}
@@ -176,23 +181,24 @@ function seedList(){const base=Date.now();
  const pl=(t,sl,list)=>list.forEach(([k,n,f,label])=>t.plan.push({k,tm:slotT(n,sl),f,label}));
  const blocks=t=>t.groups.forEach(g=>{let used=new Set(),r=1;t.matches.filter(m=>m.g===g.id).sort((x,y)=>x.tm<y.tm?-1:x.tm>y.tm?1:x.f-y.f).forEach(m=>{if(used.has(m.h)||used.has(m.a)){r++;used=new Set()}used.add(m.h);used.add(m.a);m.round=r})});
  const addB=(t,gi,sl,list)=>addM(t,gi,sl,list.map(x=>[0,...x]));
-const t1=mkT('ugs2012v6-910','9–10 лет · 20/12',0,[['Группа А',2,['Чирков','Джалилов','Трухин','Хохлов','Лагода','Федюшин']],['Группа Б',2,['Флорьянович','Еремин','Иванов','Фазульянов','Зырянов','Олийник']]],'place',7,
+const t1=mkT('ugs2012v7-910','9–10 лет · 20/12',0,[['Группа А',2,['Чирков','Джалилов','Трухин','Хохлов','Лагода','Федюшин']],['Группа Б',2,['Флорьянович','Еремин','Иванов','Фазульянов','Зырянов','Олийник']]],'place',7,
 `Школа вратарей UGS · футбольный манеж «Урал» · воскресенье 20 декабря, 17:00–20:00. Жеребьёвка случайная, номер розыгрыша 420866.
 12 участников, две группы по 6, один круг (30 игр, слот 7 минут). Плей-офф по местам: ПФ 1А – 2Б и 1Б – 2А, финал, матч за 3-е; игры за 5–6, 7–8, 9–10, 11–12 места. Всего 38 игр.
 Поля 1–2, 17:00–19:34. Слот 18 (18:59) отведён на подсчёт таблиц, плей-офф стартует в 19:06. «1А – 2Б» означает первое место группы А против второго места группы Б.`);
  addB(t1,0,7,[[2,1,'Чирков','Джалилов'],[2,2,'Трухин','Хохлов'],[3,2,'Лагода','Федюшин'],[4,1,'Джалилов','Трухин'],[5,1,'Хохлов','Лагода'],[5,2,'Чирков','Федюшин'],[8,1,'Хохлов','Джалилов'],[8,2,'Трухин','Федюшин'],[10,1,'Лагода','Трухин'],[10,2,'Чирков','Хохлов'],[12,1,'Федюшин','Джалилов'],[12,2,'Чирков','Лагода'],[14,1,'Чирков','Трухин'],[15,1,'Федюшин','Хохлов'],[17,1,'Джалилов','Лагода']]);
  addB(t1,1,7,[[1,1,'Флорьянович','Зырянов'],[3,1,'Флорьянович','Фазульянов'],[4,2,'Зырянов','Иванов'],[6,1,'Флорьянович','Иванов'],[6,2,'Фазульянов','Зырянов'],[7,1,'Олийник','Еремин'],[9,1,'Еремин','Иванов'],[9,2,'Олийник','Фазульянов'],[11,1,'Флорьянович','Еремин'],[11,2,'Зырянов','Олийник'],[13,1,'Иванов','Олийник'],[13,2,'Фазульянов','Еремин'],[15,2,'Еремин','Зырянов'],[16,1,'Флорьянович','Олийник'],[17,2,'Иванов','Фазульянов']]);
  blocks(t1);
- pl(t1,7,[['u_0_0',19,1,'Полуфинал 1: 1А – 2Б'],['u_0_1',19,2,'Полуфинал 2: 1Б – 2А'],['p_0',20,1,'Места 5–6: 3А – 3Б'],['p_1',20,2,'Места 7–8: 4А – 4Б'],['p_2',21,1,'Места 9–10: 5А – 5Б'],['p_3',21,2,'Места 11–12: 6А – 6Б'],['u_th',22,1,'Матч за 3-е место'],['u_1_0',22,2,'Финал']]);
- const t2=mkT('ugs2012v6-1112','11–12 лет · 20/12',1,[['Регулярка',4,['Добролюбов','Смирнов','Долганов','Пеев','Наталевич','Зорин','Осминин','Манин','Селезнев']]],'p56l79',7,
+ pl(t1,7,[['u_0_0',19,1,'Полуфинал 1: 1А – 2Б'],['u_0_1',19,2,'Полуфинал 2: 1Б – 2А'],['p_0',20,1,'Места 5–6: 3А – 3Б'],['p_1',20,2,'Места 7–8: 4А – 4Б'],['p_2',21,1,'Места 9–10: 5А – 5Б'],['p_3',21,2,'Места 11–12: 6А – 6Б'],['u_1_0',22,1,'Финал'],['u_th',22,2,'Матч за 3-е место']]);
+ const t2=mkT('ugs2012v7-1112','11–12 лет · 20/12',1,[['Регулярка',9,['Добролюбов','Смирнов','Долганов','Пеев','Наталевич','Зорин','Осминин','Манин','Селезнев']]],'tri',7,
 `Школа вратарей UGS · футбольный манеж «Урал» · воскресенье 20 декабря, 17:00–20:00.
-9 участников. У каждого 4 игры по жеребьёвке (18 игр, слот 7 минут). Места 1–4: ПФ 1 м. – 4 м. и 2 м. – 3 м., финал, матч за 3-е. Игра за 5–6 места: 5-й – 6-й. Места 7–9: отдельный круг из трёх игр (7-й – 8-й, 7-й – 9-й, 8-й – 9-й). Всего 26 игр.
-Поля 2–3, 17:00–19:41; последняя игра круга 7–9 (8-й – 9-й) проходит на поле 1. Слот 17 (18:52) — подсчёт таблицы 11–12 лет. Когда регулярка сыграна, откройте «Плей-офф» и нажмите «Сформировать плей-офф»: пары определятся по таблице.
-Места в круге 7–9: очки (победа 3, ничья 1, поражение 0), при равенстве — разница голов, затем забитые голы, затем жребий.`);
+9 участников. Регулярка: у каждого 4 игры по жеребьёвке (18 игр, слот 7 минут). По итогам регулярки три мини-группы по три участника: круг за 1–3 места, за 4–6 и за 7–9 (по 3 игры в каждом, 9 игр). Всего 27 игр.
+Поля 2–3, 17:07–19:48. Слот 17 (18:52) — подсчёт таблицы 11–12 лет, круги начинаются в 18:59. Когда регулярка сыграна, откройте «Плей-офф» и нажмите «Сформировать круги за места»: группы определятся по таблице.
+Очки: победа 3, ничья 1, поражение 0. При равенстве очков: разница голов, затем забитые голы, затем жребий.`);
+ t2.noH=true;
  addB(t2,0,7,[[2,3,'Селезнев','Смирнов'],[3,3,'Манин','Осминин'],[4,3,'Долганов','Пеев'],[5,3,'Манин','Селезнев'],[6,3,'Долганов','Наталевич'],[7,2,'Добролюбов','Пеев'],[7,3,'Зорин','Смирнов'],[8,3,'Наталевич','Осминин'],[9,3,'Долганов','Манин'],[10,3,'Добролюбов','Селезнев'],[11,3,'Пеев','Смирнов'],[12,3,'Зорин','Наталевич'],[13,3,'Добролюбов','Осминин'],[14,2,'Долганов','Зорин'],[14,3,'Манин','Наталевич'],[15,3,'Пеев','Селезнев'],[16,2,'Зорин','Осминин'],[16,3,'Добролюбов','Смирнов']]);
  blocks(t2);
- pl(t2,7,[['p_0',18,2,'Места 5–6: 5 м. – 6 м.'],['x_0',18,3,'Круг 7–9: 7 м. – 8 м.'],['u_0_0',19,3,'Полуфинал 1: 1 м. – 4 м.'],['u_0_1',20,3,'Полуфинал 2: 2 м. – 3 м.'],['x_1',21,3,'Круг 7–9: 7 м. – 9 м.'],['u_th',22,3,'Матч за 3-е место'],['x_2',23,1,'Круг 7–9: 8 м. – 9 м.'],['u_1_0',23,3,'Финал']]);
- const t3=mkT('ugs2012v6-13p','13+ · 20/12',2,[['Круг',1,['Селиванов','Белоусов','Дедюхин','Каргин','Запруднов','Пантюхин']]],'coach',7,
+ pl(t2,7,[['y_0_0',18,2,'Круг 1–3: 1-й – 2-й'],['y_1_0',18,3,'Круг 4–6: 4-й – 5-й'],['y_2_0',19,3,'Круг 7–9: 7-й – 8-й'],['y_0_1',20,3,'Круг 1–3: 1-й – 3-й'],['y_1_1',21,3,'Круг 4–6: 4-й – 6-й'],['y_2_1',22,3,'Круг 7–9: 7-й – 9-й'],['y_0_2',23,2,'Круг 1–3: 2-й – 3-й'],['y_1_2',23,3,'Круг 4–6: 5-й – 6-й'],['y_2_2',24,3,'Круг 7–9: 8-й – 9-й']]);
+ const t3=mkT('ugs2012v7-13p','13+ · 20/12',2,[['Круг',1,['Селиванов','Белоусов','Дедюхин','Каргин','Запруднов','Пантюхин']]],'coach',7,
 `Школа вратарей UGS · футбольный манеж «Урал» · воскресенье 20 декабря. Поле 4, отдельно от остальных.
 6 участников. Один круг: 5 туров по 3 игры, слот 7 минут, 17:00–18:45. Затем суперфинал победителя круга с тренером (10 минут, 18:50–19:00). Всего 16 игр.
 Когда круг сыгран, откройте «Плей-офф» и нажмите «Сформировать суперфинал».`);
@@ -206,9 +212,9 @@ window.go=id=>{cur=id;draft=null;schedEd=false;localStorage.setItem('bvcur',id);
 window.closeNew=()=>{draft=null;cur=prev&&all.find(x=>x.id===prev)?prev:(all[0]?.id||null);render()};
 window.num=el=>{el.value=el.value.replace(/\D/g,'').slice(0,3)};
 window.setScore=async(tid,mid,side,v,kind)=>{const t=all.find(x=>x.id===tid);let m,b;const before=scoreMap(t);
- if(kind==='g')m=t.matches.find(x=>x.id===mid);else if(kind==='p')m=t.pm[+mid].m;else if(kind==='x')m=t.ll.ms[+mid];else{b=kind==='u'?t.playoff:t.lower;if(mid==='th')m=b.th;else{const[r,i]=mid.split('-').map(Number);m=b.r[r][i];}}
+ if(kind==='g')m=t.matches.find(x=>x.id===mid);else if(kind==='p')m=t.pm[+mid].m;else if(kind==='x')m=t.ll.ms[+mid];else if(kind==='y'){const[g,i]=mid.split('-').map(Number);m=t.lls[g].ms[i];}else{b=kind==='u'?t.playoff:t.lower;if(mid==='th')m=b.th;else{const[r,i]=mid.split('-').map(Number);m=b.r[r][i];}}
  m[side]=v===''?null:parseInt(v);if(b)propagate(b);render();await saveScores(t,before);render();};
-window.genPO=async id=>{const t=all.find(x=>x.id===id);if(t.playoff&&!confirm('Пересоздать плей-офф?'))return;makePlayoff(t);tab='po';await save(t);render();};
+window.genPO=async id=>{const t=all.find(x=>x.id===id);if((t.playoff||t.lls)&&!confirm('Пересоздать плей-офф?'))return;makePlayoff(t);tab='po';await save(t);render();};
 window.addGroup=()=>{readDraft();draft.groups.push({name:'Группа '+String.fromCharCode(65+draft.groups.length),teams:'',adv:2});render()};
 window.rmGroup=i=>{readDraft();draft.groups.splice(i,1);render()};
 function readDraft(){draft.name=$('#nm').value;draft.fmt=$('#fm').value;draft.legs=$('#lg').value;
@@ -259,7 +265,7 @@ window.edSave=async()=>{readEd();const t=all.find(x=>x.id===ed.tid),sw=t.format=
   nw.forEach(n=>{have.forEach(k=>pairs.push([n,k]));have.push(n)});const seq=[...pairs];if(u.legs==2)pairs.forEach(([a,b])=>seq.push([b,a]));
   const rounds=[];seq.forEach(([h,a])=>{let r=rounds.findIndex(x=>!x.u.has(h)&&!x.u.has(a));if(r<0){rounds.push({u:new Set(),ms:[]});r=rounds.length-1}rounds[r].u.add(h);rounds[r].u.add(a);rounds[r].ms.push([h,a])});
   rounds.forEach((r,i)=>r.ms.forEach(([h,a])=>u.matches.push({id:uid(),round:max+1+i,h,a,hs:null,as:null,g:g.id})));});
- if(struct){u.playoff=null;u.lower=null;u.pm=null;u.solo=null;u.lowNames=null;u.ll=null;}
+ if(struct){u.playoff=null;u.lower=null;u.pm=null;u.solo=null;u.lowNames=null;u.ll=null;u.lls=null;}
  u.name=ed.name.trim();u.desc=ed.desc.trim();
  if(struct)await toTrash(snap,'Копия до правки: ',false);await save(u);ed=null;tab='table';await pull();render();};
 let schedEd=false;
@@ -287,13 +293,13 @@ window.shuffleSched=async tid=>{const t0=all.find(x=>x.id===tid);
  const mp=n=>map[n]||n;
  t.groups.forEach(g=>{g.teams=g.teams.map(mp)});
  t.matches.forEach(m=>{if(m.h)m.h=mp(m.h);if(m.a)m.a=mp(m.a);});
- t.playoff=null;t.lower=null;t.pm=null;t.solo=null;t.lowNames=null;t.ll=null;
+ t.playoff=null;t.lower=null;t.pm=null;t.solo=null;t.lowNames=null;t.ll=null;t.lls=null;
  await commit(t);};
 const inp=(v,on,dis)=>`<input type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" ${dis?'disabled':''} value="${v??''}" oninput="num(this)" onchange="${on}">`;
 function slotOf(t,m,kind,key){if(kind==='g')return m.tm?{tm:m.tm,f:m.f}:null;const k=(kind==='p'||kind==='x')?kind+'_'+key:key==='th'?kind+'_th':kind+'_'+String(key).replace('-','_');return(t.plan||[]).find(x=>x.k===k)||null;}
 const endT=(tm,mn)=>{if(!mn)return tm;const[a,b]=tm.split(':').map(Number),x=a*60+b+mn;return String(Math.floor(x/60)%24).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
 function findPlay(t,k){let r=null;eachPlay(t,(m,kk)=>{if(kk===k)r=m});if(!r)return null;const a=k.split('_');if(a[0]==='p'||a[0]==='x')return{m:r,kind:a[0],key:a[1]};return{m:r,kind:a[0],key:a[1]==='th'?'th':a[1]+'-'+a[2]};}
-function matchRow(m,tid,kind,key,notag){const dis=!m.h||!m.a;const po=kind!=='g'&&kind!=='x';const w=po?winner(m):null;
+function matchRow(m,tid,kind,key,notag){const dis=!m.h||!m.a;const po=kind!=='g'&&kind!=='x'&&kind!=='y';const w=po?winner(m):null;
  const f=(s)=>`setScore('${tid}','${key}','${s}',this.value,'${kind}')`;
  const T=all.find(x=>x.id===tid),sl=(!notag&&T)?slotOf(T,m,kind,key):null;
  let s=(sl&&sl.tm?`<div class="mut" style="font-size:12px;margin-top:6px">⏱ ${sl.tm}${(sl.len||T.slot)?'–'+endT(sl.tm,sl.len||T.slot):''}${sl.f?' · Поле '+sl.f:''}</div>`:'')+`<div class="m"><div class="h ${w&&w===m.h?'win':''}">${m.h?esc(m.h):'—'}</div>${inp(m.hs,f('hs'),dis)}<span class="d">:</span>${inp(m.as,f('as'),dis)}<div class="${w&&w===m.a?'win':''}">${m.a?esc(m.a):'—'}</div></div>`;
@@ -305,9 +311,9 @@ function chronoHtml(t){const items=[];
  items.sort((a,b)=>a.tm<b.tm?-1:a.tm>b.tm?1:a.f-b.f);
  const by=[];items.forEach(x=>{let l=by[by.length-1];if(!l||l.tm!==x.tm){l={tm:x.tm,xs:[]};by.push(l)}l.xs.push(x)});
  return by.map(l=>`<div class="card"><h3>${l.tm}${(l.xs.find(x=>x.len)||{}).len||t.slot?'–'+endT(l.tm,(l.xs.find(x=>x.len)||{}).len||t.slot):''}</h3>${l.xs.map(x=>`<div class="mut" style="margin-top:6px">${x.f?'Поле '+x.f+' · ':''}${esc(x.lab)}</div>${x.html}`).join('')}</div>`).join('');}
-function llHtml(t){const L=t.ll;if(!L)return'';const o=L.off??t.upN,st=standings(L.teams,L.ms,1);
+function llHtml(t,L0,kind,gi){const L=L0||t.ll;if(!L)return'';const o=L.off??t.upN,st=standings(L.teams,L.ms,1),kd=kind||'x';
  return `<h3 style="margin-top:16px">Круг за места ${o+1}–${o+L.teams.length}</h3><div class="card"><table><tr><th>#</th><th>Команда</th><th>И</th><th>З-П</th><th>±</th><th>О</th></tr>${st.map((r,i)=>`<tr><td>${o+1+i}</td><td class="nm">${esc(r.n)}</td><td>${r.I}</td><td>${r.GF}-${r.GA}</td><td>${r.GF-r.GA}</td><td><b>${r.P}</b></td></tr>`).join('')}</table></div>`+
- L.ms.map((m,i)=>`<div class="card">${matchRow(m,t.id,'x',i)}</div>`).join('');}
+ L.ms.map((m,i)=>`<div class="card">${matchRow(m,t.id,kd,kind?gi+'-'+i:i)}</div>`).join('');}
 function bracketHtml(t,b,kind,title){if(!b)return '';const R=b.r,L=R.length;let h=`<h3 style="margin-top:16px">${title}</h3>`;
  R.forEach((r,ri)=>{if(ri==L-1&&b.th)h+=`<div class="card"><h3>Матч за 3 место</h3>${matchRow(b.th,t.id,kind,'th')}</div>`;
   h+=`<div class="card"><h3>${t.lowMode==='coach'?'Суперфинал: победитель круга – тренер':rname(ri,L)}</h3>${r.map((m,i)=>matchRow(m,t.id,kind,ri+'-'+i)).join('')}</div>`;});
@@ -335,17 +341,17 @@ function render(){const A=$('#app');setDot();
  const sw=t.format==='swiss';
  let h=banner()+`<h1>${esc(t.name)} <span><button class="btn g s" onclick="openEdit('${t.id}')">✎ Редактор</button> <button class="btn r s" onclick="del('${t.id}')">🗑</button></span></h1>${t.desc?`<div class="card"><details class="desc" open><summary>Описание турнира</summary><p>${esc(t.desc)}</p></details></div>`:''}<div class="tabs">
  <button class="btn ${tab==='table'?'':'g'} s" onclick="tab='table';render()">Таблица</button><button class="btn ${tab==='games'?'':'g'} s" onclick="tab='games';render()">Расписание</button>${sw?`<button class="btn ${tab==='po'?'':'g'} s" onclick="tab='po';render()">Плей-офф</button><button class="btn ${tab==='fin'?'':'g'} s" onclick="tab='fin';render()">Итоги</button>`:''}</div>`;
- if(tab==='table')h+=t.groups.map(g=>{const st=standings(g.teams,t.matches.filter(m=>m.g===g.id));
+ if(tab==='table')h+=t.groups.map(g=>{const st=standings(g.teams,t.matches.filter(m=>m.g===g.id),t.noH);
   return `<div class="card">${sw?`<h3>${esc(g.name)} <span class="tag">выходят: ${g.adv}</span></h3>`:''}<table><tr><th>#</th><th>Команда</th><th>И</th><th>В</th><th>Н</th><th>П</th><th>З-П</th><th>±</th><th>О</th></tr>
   ${st.map((r,i)=>`<tr class="${sw&&i<g.adv?'q':''}"><td>${i+1}</td><td class="nm" onclick="rename('${t.id}','${encodeURIComponent(r.n)}')">${esc(r.n)}</td><td>${r.I}</td><td>${r.W}</td><td>${r.D}</td><td>${r.L}</td><td>${r.GF}-${r.GA}</td><td>${r.GF-r.GA}</td><td><b>${r.P}</b></td></tr>`).join('')}</table><p class="mut" style="margin:6px 0 0">Нажмите на имя, чтобы переименовать участника</p></div>`}).join('');
  if(tab==='games')h+=`<button class="btn ${schedEd?'':'g'} s" style="margin-bottom:12px" onclick="toggleSched()">${schedEd?'✓ Готово':'✎ Править расписание'}</button> <button class=\"btn g s\" style=\"margin-bottom:12px\" onclick=\"shuffleSched('${t.id}')\">🎲 Перемешать участников</button>`;
  if(tab==='games'&&schedEd)h+=schedHtml(t);else if(tab==='games'&&t.matches.length&&t.matches.every(m=>m.tm))h+=chronoHtml(t);else if(tab==='games')h+=t.groups.map(g=>{const ms=t.matches.filter(m=>m.g===g.id),rs=[...new Set(ms.map(m=>m.round))];
   return `<div class="card">${sw?`<h3>${esc(g.name)}</h3>`:''}${rs.map(r=>`<div class="mut" style="margin-top:8px">Тур ${r}</div>${ms.filter(m=>m.round===r).map(m=>matchRow(m,t.id,'g',m.id)).join('')}`).join('')}</div>`}).join('');
- if(tab==='po'){h+=`<button class="btn" style="margin-bottom:12px" onclick="genPO('${t.id}')">${t.playoff?'Пересоздать':'Сформировать'} ${t.lowMode==='coach'?'суперфинал':'плей-офф'}</button>`;
+ if(tab==='po'){h+=`<button class="btn" style="margin-bottom:12px" onclick="genPO('${t.id}')">${(t.playoff||t.lls)?'Пересоздать':'Сформировать'} ${t.lowMode==='coach'?'суперфинал':t.lowMode==='tri'?'круги за места':'плей-офф'}</button>`;
   h+=bracketHtml(t,t.playoff,'u',t.lowMode==='coach'?'Суперфинал':'Верхняя сетка');
   if(t.pm)h+=`<h3 style="margin-top:16px">Матчи за места</h3>`+t.pm.map((p,i)=>`<div class="card"><h3>${p.label}</h3>${matchRow(p.m,t.id,'p',i)}</div>`).join('')+(t.solo?`<div class="card mut">${t.soloPlace}-е место: ${esc(t.solo)} (без игры)</div>`:'');
   else h+=bracketHtml(t,t.lower,'l','Нижняя сетка (не прошедшие)');
-  if(t.ll)h+=llHtml(t);}
+  if(t.ll)h+=llHtml(t);if(t.lls)h+=t.lls.map((L,g)=>llHtml(t,L,'y',g)).join('');}
  if(tab==='fin'){const fp=finalPlaces(t);const medal=s=>s==1?'🥇':s==2?'🥈':s==3?'🥉':'';
   h+=`<div class="card"><h3>Итоговые места</h3>${fp.length?`<table><tr><th>Место</th><th>Команда</th></tr>${fp.map(x=>`<tr><td>${medal(x.s)} ${x.s==x.e?x.s:x.s+'–'+x.e}</td><td>${esc(x.n)}</td></tr>`).join('')}</table>`:'<p class="mut">Места появятся по мере завершения матчей плей-офф</p>'}</div>`;}
  A.innerHTML=h;}
